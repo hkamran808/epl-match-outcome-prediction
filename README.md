@@ -177,4 +177,5 @@ Historical predictive performance does not guarantee future performance. Any rep
 
 ## Author
 **Kamran Huseynli**
+
 Developed as a portfolio project to strengthen practical skills in data science, machine learning, feature engineering, model evaluation, and deployment
