@@ -1,2 +1,3 @@
-# mini_ml_course
-5 days mini ML course, containing key fundamentals, must-know things, etc. that I work on to be sharp for a potential job role
+# EPL Match Outcome Prediction & Analytics
+
+Predict English Premier League match outcomes using machine learning, historical match data, and pre-match team performance features. Explore multiclass classification, temporal validation, model evaluation, and football analytics.
