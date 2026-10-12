@@ -36,6 +36,8 @@ df = df.dropna()
 
 import sklearn
 from sklearn.preprocessing import LabelEncoder  # encoding categoricals to numeric for correlation analysis
+
+"""
 le_home = LabelEncoder()
 le_away = LabelEncoder()
 le_result = LabelEncoder()
@@ -43,15 +45,11 @@ le_result = LabelEncoder()
 df["home_encoded"] = le_home.fit_transform(df["Home"])
 df["away_encoded"] = le_away.fit_transform(df["Away"])
 df["result_encoded"] = le_result.fit_transform(df["result"])
+"""
 #df.corr(numeric_only=True)["result_encoded"].sort_values()
 
-df["attack_diff"] = (
-    df["home_goals_avg"] -
-    df["away_goals_avg"])
-
-df["defense_diff"] = (
-    df["away_conceded_avg"] -
-    df["home_conceded_avg"])
+df["attack_diff"] = (df["home_goals_avg"] - df["away_goals_avg"])
+df["defense_diff"] = (df["away_conceded_avg"] -df["home_conceded_avg"])
 
 """
 # to make it more of forecasting-like, we can use past off a date as training and rest as test instead of random split like below:
@@ -68,33 +66,56 @@ split_date = "2022-01-01"
 train_df = df[df["Date"] < split_date]
 test_df = df[df["Date"] >= split_date]
 
-features = [
-    "home_encoded",
-    "away_encoded",
-
+categorical_features = ["Home", "Away"]
+numeric_features = [
     "home_goals_avg",
     "away_goals_avg",
-
     "home_conceded_avg",
     "away_conceded_avg",
-
     "attack_diff",
-    "defense_diff"]
+    "defense_diff",
+]
+
+features = categorical_features + numeric_features
 
 X_train = train_df[features]
-y_train = train_df["result_encoded"]
+y_train = train_df["result"]
 X_test = test_df[features]
-y_test = test_df["result_encoded"]
+y_test = test_df["result"]
 
+from sklearn.compose import ColumnTransformer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("teams", OneHotEncoder(handle_unknown="ignore"), categorical_features),
+        ("numbers", StandardScaler(), numeric_features)
+    ]
+)
+
+model = make_pipeline(preprocessor, LogisticRegression(max_iter=3000, class_weight="balanced"))
+model.fit(X_train, y_train)
+prediction = model.predict(X_test)
+
+print("Test accuracy:", round(accuracy_score(y_test, prediction), 3))
+print("=" * 30)
+
+print("\nClassification report:")
+print(classification_report(y_test, prediction, zero_division=0))
+print("=" * 30)
+
+print("Confusion matrix:")
+print(confusion_matrix(y_test, prediction, labels=["Away Win", "Draw", "Home Win"]))
+
+"""
 from sklearn.linear_model import LogisticRegression
 model = LogisticRegression(max_iter=1000, class_weight="balanced")
 model.fit(X_train, y_train)
 
 prediction = model.predict(X_test)
-prediction_proba = model.predict_proba(X_test)
-pred_labels = le_result.inverse_transform(prediction)
-print(pred_labels[:10])
-
 accuracy = model.score(X_test, y_test)
 #print(f"Test set accuracy: {accuracy:.3f}")
 
@@ -102,6 +123,7 @@ from sklearn.metrics import classification_report, confusion_matrix
 print("Classification Report:", classification_report(y_test, prediction, target_names=le_result.classes_))
 print("=" * 30)
 print("Confusion Matrix:", confusion_matrix(y_test, prediction))
+"""
 
 
 """
@@ -115,8 +137,7 @@ plt.show()
 """
 
 
-
-# Experiment 0: Audit our chronological split
+# auditing chronological split
 
 print("TRAINING PERIOD")
 print(f"Start: {train_df['Date'].min()}")
