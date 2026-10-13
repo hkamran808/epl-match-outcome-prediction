@@ -27,12 +27,58 @@ df.describe() # summary statistics for numeric columns
 df["Date"] = pd.to_datetime(df["Date"])
 df = df.sort_values("Date").reset_index(drop=True)
 
+"""
 df["home_goals_avg"] = df.groupby("Home")["HomeGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
 df["away_goals_avg"] = df.groupby("Away")["AwayGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
 df["home_conceded_avg"] = df.groupby("Home")["AwayGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
 df["away_conceded_avg"] = df.groupby("Away")["HomeGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
 
 df = df.dropna()
+"""
+
+# unique identifier for each match
+df["match_id"] = df.index
+
+home_matches = df[["match_id", "Date", "Home", "HomeGoals", "AwayGoals"]].copy()
+home_matches.columns = ["match_id", "Date", "Team", "goals_for", "goals_against"]
+home_matches["side"] = "home"
+
+away_matches = df[["match_id", "Date", "Away", "AwayGoals", "HomeGoals"]].copy()
+away_matches.columns = ["match_id", "Date", "Team", "goals_for", "goals_against"]
+away_matches["side"] = "away"
+
+team_matches = pd.concat([home_matches, away_matches],ignore_index=True)
+
+team_matches = team_matches.sort_values(["Team", "Date", "match_id"]).copy()
+
+team_matches["goals_scored_avg"] = (
+    team_matches.groupby("Team")["goals_for"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+team_matches["goals_conceded_avg"] = (
+    team_matches.groupby("Team")["goals_against"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+# Restore the statistics to each match's home and away teams
+home_stats = (team_matches[team_matches["side"] == "home"].set_index("match_id"))
+away_stats = (team_matches[team_matches["side"] == "away"].set_index("match_id"))
+
+df["home_goals_avg"] = df["match_id"].map(home_stats["goals_scored_avg"])
+df["home_conceded_avg"] = df["match_id"].map(home_stats["goals_conceded_avg"])
+
+df["away_goals_avg"] = df["match_id"].map(away_stats["goals_scored_avg"])
+df["away_conceded_avg"] = df["match_id"].map(away_stats["goals_conceded_avg"])
+
+df = df.dropna(
+    subset=[
+        "home_goals_avg",
+        "home_conceded_avg",
+        "away_goals_avg",
+        "away_conceded_avg",
+    ]
+)
 
 import sklearn
 from sklearn.preprocessing import LabelEncoder  # encoding categoricals to numeric for correlation analysis
