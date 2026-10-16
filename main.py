@@ -36,10 +36,7 @@ df["away_conceded_avg"] = df.groupby("Away")["HomeGoals"].transform(lambda x: x.
 df = df.dropna()
 """
 
-# --------------------------------------------------
-# FEATURE ENGINEERING: VENUE-SPECIFIC + OVERALL FORM
-# --------------------------------------------------
-
+# feature engineering: rolling averages for each team, both home and away, for goals scored and conceded
 df["match_id"] = df.index
 
 # A. Venue-specific rolling averages
@@ -205,11 +202,10 @@ df = df.dropna(
         "away_conceded_avg",
     ]
 )
-"""
+
 import sklearn
 from sklearn.preprocessing import LabelEncoder  # encoding categoricals to numeric for correlation analysis
 
-"""
 le_home = LabelEncoder()
 le_away = LabelEncoder()
 le_result = LabelEncoder()
@@ -217,13 +213,11 @@ le_result = LabelEncoder()
 df["home_encoded"] = le_home.fit_transform(df["Home"])
 df["away_encoded"] = le_away.fit_transform(df["Away"])
 df["result_encoded"] = le_result.fit_transform(df["result"])
-"""
 #df.corr(numeric_only=True)["result_encoded"].sort_values()
 
 df["attack_diff"] = (df["home_goals_avg"] - df["away_goals_avg"])
 df["defense_diff"] = (df["away_conceded_avg"] -df["home_conceded_avg"])
 
-"""
 # to make it more of forecasting-like, we can use past off a date as training and rest as test instead of random split like below:
 from sklearn.model_selection import train_test_split
 features = ["home_encoded", "away_encoded", 
@@ -239,6 +233,7 @@ train_df = df[df["Date"] < split_date]
 test_df = df[df["Date"] >= split_date]
 
 categorical_features = ["Home", "Away"]
+"""
 numeric_features = [
     "home_goals_avg",
     "away_goals_avg",
@@ -247,20 +242,128 @@ numeric_features = [
     "attack_diff",
     "defense_diff",
 ]
+"""
+# Experiment A: venue-specific features
+venue_features = [
+    "venue_home_goals_avg",
+    "venue_home_conceded_avg",
+    "venue_away_goals_avg",
+    "venue_away_conceded_avg",
+    "venue_attack_diff",
+    "venue_defense_diff",
+]
+# Experiment B: overall-form features
+overall_features = [
+    "home_goals_avg",
+    "home_conceded_avg",
+    "away_goals_avg",
+    "away_conceded_avg",
+    "attack_diff",
+    "defense_diff",
+]
 
+# Experiment C: combine both feature sets
+combined_features = venue_features + overall_features
+
+experiments = {
+    "A - Venue-specific": venue_features,
+    "B - Overall form": overall_features,
+    "C - Combined": combined_features,
+}
+"""
 features = categorical_features + numeric_features
 
 X_train = train_df[features]
 y_train = train_df["result"]
 X_test = test_df[features]
 y_test = test_df["result"]
-
+"""
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix
 
+class_order = ["Away Win", "Draw", "Home Win"]
+results = {}
+
+print("Training matches:", len(train_df))
+print("Testing matches:", len(test_df))
+print("Training period:", train_df["Date"].min(), "to", train_df["Date"].max())
+print("Testing period:", test_df["Date"].min(), "to", test_df["Date"].max())
+
+for experiment_name, numeric_features in experiments.items():
+
+    features = categorical_features + numeric_features
+
+    X_train = train_df[features]
+    y_train = train_df["result"]
+
+    X_test = test_df[features]
+    y_test = test_df["result"]
+
+    preprocessor = ColumnTransformer(
+        transformers=[("teams", OneHotEncoder(handle_unknown="ignore"), categorical_features),
+                      ("numbers", StandardScaler(), numeric_features)]
+    )
+
+    model = make_pipeline(preprocessor, LogisticRegression(max_iter=3000, class_weight="balanced"))
+    model.fit(X_train, y_train)
+    prediction = model.predict(X_test)
+
+    accuracy = accuracy_score(y_test, prediction)
+    macro_f1 = f1_score(
+        y_test,
+        prediction,
+        labels=class_order,
+        average="macro",
+        zero_division=0,
+    )
+
+    results[experiment_name] = {
+        "Accuracy": accuracy,
+        "Macro F1": macro_f1,
+}
+
+    print("\n" + "=" * 50)
+    print(experiment_name)
+    print("=" * 50)
+    print(f"Accuracy: {accuracy:.3f}")
+    print(f"Macro F1: {macro_f1:.3f}")
+
+    print("\nClassification report:")
+    print(
+        classification_report(
+            y_test,
+            prediction,
+            labels=class_order,
+            target_names=class_order,
+            zero_division=0,
+        )
+    )
+
+    print("Confusion matrix (rows=actual, columns=predicted):")
+    print(
+        confusion_matrix(
+            y_test,
+            prediction,
+            labels=class_order,
+        )
+    )
+
+majority_class = train_df["result"].mode()[0]
+baseline_accuracy = (test_df["result"] == majority_class).mean()
+
+print("\n" + "=" * 50)
+print("MAJORITY-CLASS BASELINE")
+print("Always predict:", majority_class)
+print(f"Accuracy: {baseline_accuracy:.3f}")
+
+results_df = pd.DataFrame(results).T
+print("\nEXPERIMENT COMPARISON")
+print(results_df.round(3))
+
+"""
 preprocessor = ColumnTransformer(
     transformers=[
         ("teams", OneHotEncoder(handle_unknown="ignore"), categorical_features),
@@ -282,7 +385,6 @@ print("=" * 30)
 print("Confusion matrix:")
 print(confusion_matrix(y_test, prediction, labels=["Away Win", "Draw", "Home Win"]))
 
-"""
 from sklearn.linear_model import LogisticRegression
 model = LogisticRegression(max_iter=1000, class_weight="balanced")
 model.fit(X_train, y_train)
