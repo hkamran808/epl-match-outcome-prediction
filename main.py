@@ -36,6 +36,132 @@ df["away_conceded_avg"] = df.groupby("Away")["HomeGoals"].transform(lambda x: x.
 df = df.dropna()
 """
 
+# --------------------------------------------------
+# FEATURE ENGINEERING: VENUE-SPECIFIC + OVERALL FORM
+# --------------------------------------------------
+
+df["match_id"] = df.index
+
+# A. Venue-specific rolling averages
+# Home team's previous home matches
+df["venue_home_goals_avg"] = (
+    df.groupby("Home")["HomeGoals"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+df["venue_home_conceded_avg"] = (
+    df.groupby("Home")["AwayGoals"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+# Away team's previous away matches
+df["venue_away_goals_avg"] = (
+    df.groupby("Away")["AwayGoals"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+df["venue_away_conceded_avg"] = (
+    df.groupby("Away")["HomeGoals"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+# B. Overall-form rolling averages
+# Represent each match from each team's perspective
+home_matches = df[
+    ["match_id", "Date", "Home", "HomeGoals", "AwayGoals"]
+].copy()
+
+home_matches.columns = [
+    "match_id", "Date", "Team", "goals_for", "goals_against"
+]
+home_matches["side"] = "home"
+
+away_matches = df[
+    ["match_id", "Date", "Away", "AwayGoals", "HomeGoals"]
+].copy()
+
+away_matches.columns = [
+    "match_id", "Date", "Team", "goals_for", "goals_against"
+]
+away_matches["side"] = "away"
+
+team_matches = pd.concat(
+    [home_matches, away_matches],
+    ignore_index=True
+)
+
+team_matches = team_matches.sort_values(
+    ["Team", "Date", "match_id"]
+).copy()
+
+team_matches["goals_scored_avg"] = (
+    team_matches.groupby("Team")["goals_for"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+team_matches["goals_conceded_avg"] = (
+    team_matches.groupby("Team")["goals_against"]
+    .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+)
+
+home_stats = team_matches[
+    team_matches["side"] == "home"
+].set_index("match_id")
+
+away_stats = team_matches[
+    team_matches["side"] == "away"
+].set_index("match_id")
+
+df["home_goals_avg"] = df["match_id"].map(
+    home_stats["goals_scored_avg"]
+)
+df["home_conceded_avg"] = df["match_id"].map(
+    home_stats["goals_conceded_avg"]
+)
+df["away_goals_avg"] = df["match_id"].map(
+    away_stats["goals_scored_avg"]
+)
+df["away_conceded_avg"] = df["match_id"].map(
+    away_stats["goals_conceded_avg"]
+)
+
+# C. Difference features for each feature set
+df["venue_attack_diff"] = (
+    df["venue_home_goals_avg"] - df["venue_away_goals_avg"]
+)
+
+df["venue_defense_diff"] = (
+    df["venue_away_conceded_avg"] - df["venue_home_conceded_avg"]
+)
+
+df["attack_diff"] = (
+    df["home_goals_avg"] - df["away_goals_avg"]
+)
+
+df["defense_diff"] = (
+    df["away_conceded_avg"] - df["home_conceded_avg"]
+)
+
+# Keep a common dataset for all three experiments
+required_features = [
+    "venue_home_goals_avg",
+    "venue_home_conceded_avg",
+    "venue_away_goals_avg",
+    "venue_away_conceded_avg",
+    "home_goals_avg",
+    "home_conceded_avg",
+    "away_goals_avg",
+    "away_conceded_avg",
+]
+
+rows_before = len(df)
+df = df.dropna(subset=required_features).copy()
+
+print(f"Rows before feature filtering: {rows_before}")
+print(f"Rows after feature filtering: {len(df)}")
+print(f"Rows removed: {rows_before - len(df)}")
+
+"""
 # unique identifier for each match
 df["match_id"] = df.index
 
@@ -79,7 +205,7 @@ df = df.dropna(
         "away_conceded_avg",
     ]
 )
-
+"""
 import sklearn
 from sklearn.preprocessing import LabelEncoder  # encoding categoricals to numeric for correlation analysis
 
