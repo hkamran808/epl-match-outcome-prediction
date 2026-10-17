@@ -311,6 +311,30 @@ for experiment_name, numeric_features in experiments.items():
     model.fit(X_train, y_train)
     prediction = model.predict(X_test)
 
+    if experiment_name == "A - Venue-specific":
+        error_analysis = test_df[
+            ["Date", "Home", "Away", "HomeGoals",
+            "AwayGoals", "FTR", "result"]].copy()
+        error_analysis["predicted"] = prediction
+        error_analysis["correct"] = (error_analysis["result"] == error_analysis["predicted"])
+
+    print("\nERROR ANALYSIS — VENUE-SPECIFIC MODEL")
+    
+    print("\nError rate:")
+    print(round((~error_analysis["correct"]).mean(), 3))
+
+    print("\nActual outcome vs predicted outcome (row percentages):")
+    print(pd.crosstab(error_analysis["result"], error_analysis["predicted"], normalize="index").round(3))
+
+    print("\nFirst 15 incorrect predictions:")
+    errors = error_analysis[~error_analysis["correct"]]
+
+    print(errors[
+            ["Date", "Home", "Away", "HomeGoals",
+            "AwayGoals", "result", "predicted"]
+        ].head(15).to_string(index=False)
+    )
+
     accuracy = accuracy_score(y_test, prediction)
     macro_f1 = f1_score(
         y_test,
@@ -323,7 +347,7 @@ for experiment_name, numeric_features in experiments.items():
     results[experiment_name] = {
         "Accuracy": accuracy,
         "Macro F1": macro_f1,
-}
+    }
 
     print("\n" + "=" * 50)
     print(experiment_name)
