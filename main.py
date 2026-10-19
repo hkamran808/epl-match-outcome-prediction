@@ -319,7 +319,10 @@ for experiment_name, numeric_features in experiments.items():
         error_analysis["correct"] = (error_analysis["result"] == error_analysis["predicted"])
 
     print("\nERROR ANALYSIS — VENUE-SPECIFIC MODEL")
-    
+
+    print("\nCorrect vs incorrect predictions:")
+    print(error_analysis["correct"].value_counts())
+
     print("\nError rate:")
     print(round((~error_analysis["correct"]).mean(), 3))
 
@@ -335,6 +338,16 @@ for experiment_name, numeric_features in experiments.items():
         ].head(15).to_string(index=False)
     )
 
+    error_analysis["Season"] = (pd.to_datetime(error_analysis["Date"]).dt.year)
+
+    season_analysis = (
+        error_analysis.groupby("Season")
+        .agg(matches=("correct", "size"),accuracy=("correct", "mean")).round(3)
+    )
+
+    print("\nAccuracy by calendar year:")
+    print(season_analysis)
+    
     accuracy = accuracy_score(y_test, prediction)
     macro_f1 = f1_score(
         y_test,
