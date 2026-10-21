@@ -313,7 +313,7 @@ for experiment_name, numeric_features in experiments.items():
 
     if experiment_name == "A - Venue-specific":
         error_analysis = test_df[
-            ["Date", "Home", "Away", "HomeGoals",
+            ["Date", "Season_End_Year", "Home", "Away", "HomeGoals",
             "AwayGoals", "FTR", "result"]].copy()
         error_analysis["predicted"] = prediction
         error_analysis["correct"] = (error_analysis["result"] == error_analysis["predicted"])
@@ -333,7 +333,7 @@ for experiment_name, numeric_features in experiments.items():
     errors = error_analysis[~error_analysis["correct"]]
 
     print(errors[
-            ["Date", "Home", "Away", "HomeGoals",
+            ["Date", "Season_End_Year", "Home", "Away", "HomeGoals",
             "AwayGoals", "result", "predicted"]
         ].head(15).to_string(index=False)
     )
@@ -341,13 +341,13 @@ for experiment_name, numeric_features in experiments.items():
     error_analysis["Season"] = (pd.to_datetime(error_analysis["Date"]).dt.year)
 
     season_analysis = (
-        error_analysis.groupby("Season")
+        error_analysis.groupby("Season_End_Year")
         .agg(matches=("correct", "size"),accuracy=("correct", "mean")).round(3)
     )
 
-    print("\nAccuracy by calendar year:")
+    print("\nAccuracy by EPL season:")
     print(season_analysis)
-    
+
     accuracy = accuracy_score(y_test, prediction)
     macro_f1 = f1_score(
         y_test,
