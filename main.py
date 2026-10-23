@@ -27,15 +27,6 @@ df.describe() # summary statistics for numeric columns
 df["Date"] = pd.to_datetime(df["Date"])
 df = df.sort_values("Date").reset_index(drop=True)
 
-"""
-df["home_goals_avg"] = df.groupby("Home")["HomeGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
-df["away_goals_avg"] = df.groupby("Away")["AwayGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
-df["home_conceded_avg"] = df.groupby("Home")["AwayGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
-df["away_conceded_avg"] = df.groupby("Away")["HomeGoals"].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
-
-df = df.dropna()
-"""
-
 # feature engineering: rolling averages for each team, both home and away, for goals scored and conceded
 df["match_id"] = df.index
 
@@ -64,22 +55,14 @@ df["venue_away_conceded_avg"] = (
 
 # B. Overall-form rolling averages
 # Represent each match from each team's perspective
-home_matches = df[
-    ["match_id", "Date", "Home", "HomeGoals", "AwayGoals"]
-].copy()
+home_matches = df[["match_id", "Date", "Home", "HomeGoals", "AwayGoals"]].copy()
 
-home_matches.columns = [
-    "match_id", "Date", "Team", "goals_for", "goals_against"
-]
+home_matches.columns = ["match_id", "Date", "Team", "goals_for", "goals_against"]
 home_matches["side"] = "home"
 
-away_matches = df[
-    ["match_id", "Date", "Away", "AwayGoals", "HomeGoals"]
-].copy()
+away_matches = df[["match_id", "Date", "Away", "AwayGoals", "HomeGoals"]].copy()
 
-away_matches.columns = [
-    "match_id", "Date", "Team", "goals_for", "goals_against"
-]
+away_matches.columns = ["match_id", "Date", "Team", "goals_for", "goals_against"]
 away_matches["side"] = "away"
 
 team_matches = pd.concat(
@@ -87,9 +70,7 @@ team_matches = pd.concat(
     ignore_index=True
 )
 
-team_matches = team_matches.sort_values(
-    ["Team", "Date", "match_id"]
-).copy()
+team_matches = team_matches.sort_values(["Team", "Date", "match_id"]).copy()
 
 team_matches["goals_scored_avg"] = (
     team_matches.groupby("Team")["goals_for"]
@@ -101,43 +82,20 @@ team_matches["goals_conceded_avg"] = (
     .transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
 )
 
-home_stats = team_matches[
-    team_matches["side"] == "home"
-].set_index("match_id")
+home_stats = team_matches[team_matches["side"] == "home"].set_index("match_id")
+away_stats = team_matches[team_matches["side"] == "away"].set_index("match_id")
 
-away_stats = team_matches[
-    team_matches["side"] == "away"
-].set_index("match_id")
-
-df["home_goals_avg"] = df["match_id"].map(
-    home_stats["goals_scored_avg"]
-)
-df["home_conceded_avg"] = df["match_id"].map(
-    home_stats["goals_conceded_avg"]
-)
-df["away_goals_avg"] = df["match_id"].map(
-    away_stats["goals_scored_avg"]
-)
-df["away_conceded_avg"] = df["match_id"].map(
-    away_stats["goals_conceded_avg"]
-)
+df["home_goals_avg"] = df["match_id"].map(home_stats["goals_scored_avg"])
+df["home_conceded_avg"] = df["match_id"].map(home_stats["goals_conceded_avg"])
+df["away_goals_avg"] = df["match_id"].map(away_stats["goals_scored_avg"])
+df["away_conceded_avg"] = df["match_id"].map(away_stats["goals_conceded_avg"])
 
 # C. Difference features for each feature set
-df["venue_attack_diff"] = (
-    df["venue_home_goals_avg"] - df["venue_away_goals_avg"]
-)
+df["venue_attack_diff"] = (df["venue_home_goals_avg"] - df["venue_away_goals_avg"])
+df["venue_defense_diff"] = (df["venue_away_conceded_avg"] - df["venue_home_conceded_avg"])
 
-df["venue_defense_diff"] = (
-    df["venue_away_conceded_avg"] - df["venue_home_conceded_avg"]
-)
-
-df["attack_diff"] = (
-    df["home_goals_avg"] - df["away_goals_avg"]
-)
-
-df["defense_diff"] = (
-    df["away_conceded_avg"] - df["home_conceded_avg"]
-)
+df["attack_diff"] = (df["home_goals_avg"] - df["away_goals_avg"])
+df["defense_diff"] = (df["away_conceded_avg"] - df["home_conceded_avg"])
 
 # Keep a common dataset for all three experiments
 required_features = [
@@ -224,9 +182,6 @@ features = ["home_encoded", "away_encoded",
             "home_goals_avg", "away_goals_avg", 
             "home_conceded_avg", "away_conceded_avg",
             "attack_diff", "defense_diff"]
-X = df[features]
-y = df["result_encoded"]
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=1)
 """
 split_date = "2022-01-01"
 train_df = df[df["Date"] < split_date]
@@ -318,75 +273,75 @@ for experiment_name, numeric_features in experiments.items():
         error_analysis["predicted"] = prediction
         error_analysis["correct"] = (error_analysis["result"] == error_analysis["predicted"])
 
-    print("\nERROR ANALYSIS — VENUE-SPECIFIC MODEL")
+print("\nERROR ANALYSIS — VENUE-SPECIFIC MODEL")
 
-    print("\nCorrect vs incorrect predictions:")
-    print(error_analysis["correct"].value_counts())
+print("\nCorrect vs incorrect predictions:")
+print(error_analysis["correct"].value_counts())
 
-    print("\nError rate:")
-    print(round((~error_analysis["correct"]).mean(), 3))
+print("\nError rate:")
+print(round((~error_analysis["correct"]).mean(), 3))
 
-    print("\nActual outcome vs predicted outcome (row percentages):")
-    print(pd.crosstab(error_analysis["result"], error_analysis["predicted"], normalize="index").round(3))
+print("\nActual outcome vs predicted outcome (row percentages):")
+print(pd.crosstab(error_analysis["result"], error_analysis["predicted"], normalize="index").round(3))
 
-    print("\nFirst 15 incorrect predictions:")
-    errors = error_analysis[~error_analysis["correct"]]
+print("\nFirst 15 incorrect predictions:")
+errors = error_analysis[~error_analysis["correct"]]
 
-    print(errors[
-            ["Date", "Season_End_Year", "Home", "Away", "HomeGoals",
-            "AwayGoals", "result", "predicted"]
-        ].head(15).to_string(index=False)
-    )
+print(errors[
+        ["Date", "Season_End_Year", "Home", "Away", "HomeGoals",
+        "AwayGoals", "result", "predicted"]
+    ].head(15).to_string(index=False)
+)
 
-    error_analysis["Season"] = (pd.to_datetime(error_analysis["Date"]).dt.year)
+error_analysis["Season"] = (pd.to_datetime(error_analysis["Date"]).dt.year)
 
-    season_analysis = (
-        error_analysis.groupby("Season_End_Year")
-        .agg(matches=("correct", "size"),accuracy=("correct", "mean")).round(3)
-    )
+season_analysis = (
+    error_analysis.groupby("Season_End_Year")
+    .agg(matches=("correct", "size"),accuracy=("correct", "mean")).round(3)
+)
 
-    print("\nAccuracy by EPL season:")
-    print(season_analysis)
+print("\nAccuracy by EPL season:")
+print(season_analysis)
 
-    accuracy = accuracy_score(y_test, prediction)
-    macro_f1 = f1_score(
+accuracy = accuracy_score(y_test, prediction)
+macro_f1 = f1_score(
+y_test,
+    prediction,
+    labels=class_order,
+    average="macro",
+    zero_division=0,
+)
+
+results[experiment_name] = {
+    "Accuracy": accuracy,
+    "Macro F1": macro_f1,
+}
+
+print("\n" + "=" * 50)
+print(experiment_name)
+print("=" * 50)
+print(f"Accuracy: {accuracy:.3f}")
+print(f"Macro F1: {macro_f1:.3f}")
+
+print("\nClassification report:")
+print(
+    classification_report(
         y_test,
         prediction,
         labels=class_order,
-        average="macro",
+        target_names=class_order,
         zero_division=0,
     )
+)
 
-    results[experiment_name] = {
-        "Accuracy": accuracy,
-        "Macro F1": macro_f1,
-    }
-
-    print("\n" + "=" * 50)
-    print(experiment_name)
-    print("=" * 50)
-    print(f"Accuracy: {accuracy:.3f}")
-    print(f"Macro F1: {macro_f1:.3f}")
-
-    print("\nClassification report:")
-    print(
-        classification_report(
-            y_test,
-            prediction,
-            labels=class_order,
-            target_names=class_order,
-            zero_division=0,
-        )
+print("Confusion matrix (rows=actual, columns=predicted):")
+print(
+    confusion_matrix(
+        y_test,
+        prediction,
+        labels=class_order,
     )
-
-    print("Confusion matrix (rows=actual, columns=predicted):")
-    print(
-        confusion_matrix(
-            y_test,
-            prediction,
-            labels=class_order,
-        )
-    )
+)
 
 majority_class = train_df["result"].mode()[0]
 baseline_accuracy = (test_df["result"] == majority_class).mean()
