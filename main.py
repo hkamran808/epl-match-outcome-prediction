@@ -1,7 +1,12 @@
 import pandas as pd
 
-df = pd.read_csv("premier-league-matches.csv")
+df = pd.read_csv("data\\premier-league-matches.csv")
+df2324 = pd.read_csv("data\\raw\\E0_2324.csv")
+df2425 = pd.read_csv("data\\raw\\E0_2425.csv")
+df2526 = pd.read_csv("data\\raw\\E0_2526.csv")
 
+print(df2324.shape)
+print(df2324.head())
 print(df.shape)
 print(df.head())
 print(df.dtypes)
