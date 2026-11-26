@@ -1,9 +1,4 @@
-from re import split
-from turtle import home
-
-from lightgbm import train
 import pandas as pd
-import sklearn.metrics
 
 df = pd.read_csv("premier-league-matches.csv")
 
@@ -115,16 +110,7 @@ train_df = df[df["Date"] < split_date]
 test_df = df[df["Date"] >= split_date]
 
 categorical_features = ["Home", "Away"]
-"""
-numeric_features = [
-    "home_goals_avg",
-    "away_goals_avg",
-    "home_conceded_avg",
-    "away_conceded_avg",
-    "attack_diff",
-    "defense_diff",
-]
-"""
+
 # Experiment A: venue-specific features
 venue_features = [
     "venue_home_goals_avg",
@@ -193,6 +179,41 @@ for experiment_name, numeric_features in experiments.items():
         error_analysis["predicted"] = prediction
         error_analysis["correct"] = (error_analysis["result"] == error_analysis["predicted"])
 
+    accuracy = accuracy_score(y_test, prediction)
+    macro_f1 = f1_score(y_test, prediction,
+        labels=class_order,
+        average="macro",
+        zero_division=0,
+    )
+
+    results[experiment_name] = {
+        "Accuracy": accuracy,
+        "Macro F1": macro_f1,
+    }
+
+    print("\n" + "=" * 50)
+    print(experiment_name)
+    print("=" * 50)
+    print(f"Accuracy: {accuracy:.3f}")
+    print(f"Macro F1: {macro_f1:.3f}")
+
+    print("\nClassification report:")
+    print(classification_report(
+        y_test,
+        prediction,
+        labels=class_order,
+        target_names=class_order,
+        zero_division=0,
+    ))
+
+    print("Confusion matrix:")
+    print(confusion_matrix(
+        y_test,
+        prediction,
+        labels=class_order,
+    ))
+
+
 print("\nERROR ANALYSIS — VENUE-SPECIFIC MODEL")
 
 print("\nCorrect vs incorrect predictions:")
@@ -213,8 +234,6 @@ print(errors[
     ].head(15).to_string(index=False)
 )
 
-error_analysis["Season"] = (pd.to_datetime(error_analysis["Date"]).dt.year)
-
 season_analysis = (
     error_analysis.groupby("Season_End_Year")
     .agg(matches=("correct", "size"),accuracy=("correct", "mean")).round(3)
@@ -222,46 +241,6 @@ season_analysis = (
 
 print("\nAccuracy by EPL season:")
 print(season_analysis)
-
-accuracy = accuracy_score(y_test, prediction)
-macro_f1 = f1_score(
-y_test,
-    prediction,
-    labels=class_order,
-    average="macro",
-    zero_division=0,
-)
-
-results[experiment_name] = {
-    "Accuracy": accuracy,
-    "Macro F1": macro_f1,
-}
-
-print("\n" + "=" * 50)
-print(experiment_name)
-print("=" * 50)
-print(f"Accuracy: {accuracy:.3f}")
-print(f"Macro F1: {macro_f1:.3f}")
-
-print("\nClassification report:")
-print(
-    classification_report(
-        y_test,
-        prediction,
-        labels=class_order,
-        target_names=class_order,
-        zero_division=0,
-    )
-)
-
-print("Confusion matrix (rows=actual, columns=predicted):")
-print(
-    confusion_matrix(
-        y_test,
-        prediction,
-        labels=class_order,
-    )
-)
 
 majority_class = train_df["result"].mode()[0]
 baseline_accuracy = (test_df["result"] == majority_class).mean()
@@ -274,17 +253,6 @@ print(f"Accuracy: {baseline_accuracy:.3f}")
 results_df = pd.DataFrame(results).T
 print("\nEXPERIMENT COMPARISON")
 print(results_df.round(3))
-
-
-"""
-# visualization example
-import matplotlib.pyplot as plt
-df["HomeGoals"].hist(bins=10)
-plt.xlabel("Home Goals")
-plt.ylabel("Frequency")
-plt.title("Distribution of Home Goals")
-plt.show()
-"""
 
 # auditing chronological split
 print("TRAINING PERIOD")
@@ -302,10 +270,3 @@ print(train_df["result"].value_counts(normalize=True).reindex(["Home Win", "Draw
 
 print("\nTEST CLASS DISTRIBUTION")
 print(test_df["result"].value_counts(normalize=True).reindex(["Home Win", "Draw", "Away Win"]).round(3))
-
-print("\nMAJORITY-CLASS BASELINE")
-majority_class = train_df["result"].mode()[0]
-baseline_accuracy = (test_df["result"] == majority_class).mean()
-
-print(f"Always predict: {majority_class}")
-print(f"Test accuracy: {baseline_accuracy:.3f}")
