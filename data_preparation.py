@@ -7,6 +7,8 @@ df2526 = pd.read_csv("data\\raw\\E0_2526.csv")
 dfs = [df_2324, df2425, df2526]
 columns_to_keep = ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR"]
 
+processed_dfs = []
+
 for df in dfs:
     print(f"===============\n")
     df = df[columns_to_keep].copy()
@@ -22,8 +24,43 @@ for df in dfs:
     df["Season_End_Year"] = df["Date"].dt.year.iloc[-1]
 
     df = df[["Season_End_Year", "Date", "Home", "HomeGoals", "AwayGoals", "Away", "FTR"]]
-
+    """
     print(df.head())
     print(df.shape)
     print(df.isnull().sum())
     print(df["FTR"].value_counts())
+    """
+
+    processed_dfs.append(df)
+
+from preprocessing import standardize_teams
+
+combined_df = pd.concat(processed_dfs, ignore_index=True)
+combined_df = combined_df.sort_values("Date").reset_index(drop=True)
+
+combined_df = standardize_teams(combined_df)
+
+print(combined_df.head())
+print(combined_df.tail())
+print("Combined_df's shape:", combined_df.shape)
+
+print("\nMissing values:")
+print(combined_df.isnull().sum())
+
+print("\nSeason distribution:")
+print(combined_df["Season_End_Year"].value_counts().sort_index())
+
+print("\nteam mapping check: (mapping is done)")
+df_old = pd.read_csv("data\\premier-league-matches.csv")
+old_teams = set(df_old["Home"].unique()) | set(df_old["Away"].unique())
+new_teams = set(combined_df["Home"].unique()) | set(combined_df["Away"].unique())
+
+print("OLD DATASET TEAMS:")
+print(sorted(old_teams))
+print("\nNEW DATASET TEAMS:")
+print(sorted(new_teams))
+
+print("\nTEAMS ONLY IN OLD DATASET:")
+print(sorted(old_teams - new_teams))
+print("\nTEAMS ONLY IN NEW DATASET:")
+print(sorted(new_teams - old_teams))
