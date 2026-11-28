@@ -64,3 +64,52 @@ print("\nTEAMS ONLY IN OLD DATASET:")
 print(sorted(old_teams - new_teams))
 print("\nTEAMS ONLY IN NEW DATASET:")
 print(sorted(new_teams - old_teams))
+
+
+df_old = df_old[["Season_End_Year", "Date", "Home", 
+                 "HomeGoals", "AwayGoals", "Away", "FTR"]].copy()
+df_old["Date"] = pd.to_datetime(df_old["Date"])
+
+df_final = pd.concat([df_old, combined_df], ignore_index=True)
+df_final = df_final.sort_values("Date").reset_index(drop=True)
+print("\nfinal dataset shape:", df_final.shape)
+print(df_final.head())
+print(df_final.tail())
+print(df_final.isnull().sum())
+
+print("\nfinal dataset season distribution:")
+print(df_final["Season_End_Year"].value_counts().sort_index())
+
+duplice_matches = df_final.duplicated(subset=["Date", "Home", "Away"])
+print("\nDuplicate matches:", duplicate_matches.sum())
+
+if duplicate_matches > 0:
+    print(f"Duplicate matches found: {duplicate_matches.sum()}")
+    print(f"Duplicate matches played: {df_final[duplicate_matches]}")
+
+expected_season_year = df_final["Date"].dt.year + (df_final["Date"].dt.month > 7).astype(int)
+season_mismatches = df_final["Season_End_Year"] != expected_season_year
+print(f"\nSeason mismatches found: {season_mismatches.sum()}")
+
+expected_result = (df_final["HomeGoals"].gt(df_final["AwayGoals"]).map({True: "H", False: "A"}))
+expected_result = expected_result.where(df_final["HomeGoals"] != df_final["AwayGoals"], "D")
+
+result_mismatches = df_final["FTR"] != expected_result
+print("\nResult mismatches:", result_mismatches.sum())
+
+if result_mismatches.sum() > 0:
+    print(df_final[result_mismatches])
+
+"""
+from pathlib import Path
+
+output_dir = Path("data/processed")
+output_dir.mkdir(parents=True, exist_ok=True)
+
+df_final.to_csv(
+    output_dir / "premier-league-matches.csv",
+    index=False
+)
+
+print("\nMaster dataset saved successfully!")
+"""
