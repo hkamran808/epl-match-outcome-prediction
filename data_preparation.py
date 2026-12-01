@@ -10,7 +10,7 @@ columns_to_keep = ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR"]
 processed_dfs = []
 
 for df in dfs:
-    print(f"===============\n")
+    #print(f"===============\n")
     df = df[columns_to_keep].copy()
 
     df.rename(columns={
@@ -80,10 +80,10 @@ print(df_final.isnull().sum())
 print("\nfinal dataset season distribution:")
 print(df_final["Season_End_Year"].value_counts().sort_index())
 
-duplice_matches = df_final.duplicated(subset=["Date", "Home", "Away"])
+duplicate_matches = df_final.duplicated(subset=["Date", "Home", "Away"])
 print("\nDuplicate matches:", duplicate_matches.sum())
 
-if duplicate_matches > 0:
+if duplicate_matches.sum() > 0:
     print(f"Duplicate matches found: {duplicate_matches.sum()}")
     print(f"Duplicate matches played: {df_final[duplicate_matches]}")
 
