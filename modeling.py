@@ -1,3 +1,9 @@
+import warnings
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+import os
+os.environ["LOKY_MAX_CPU_COUNT"] = "8"
+
 import pandas as pd
 import numpy as np
 
@@ -9,6 +15,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.metrics import accuracy_score, f1_score, classification_report
 from sklearn.base import clone
+
+from sklearn.dummy import DummyClassifier
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+import matplotlib.pyplot as plt
 
 df = pd.read_csv("data/processed/premier-league-matches.csv")
 df["Date"] = pd.to_datetime(df["Date"])
@@ -60,9 +70,7 @@ for column in history_features:
                                               .mean()))
 
 form_columns = [
-    "goals_for_last5",
-    "goals_against_last5",
-    "points_last5"
+    f"{col}_last_5" for col in history_features
 ]
 
 home_form = history[history["side"] == "home"][["match_id"] + form_columns].copy()
@@ -78,12 +86,12 @@ print("features added:", df.shape, "\n===========\n")
 
 
 numeric_features = [
-    "home_goals_for_last5",
-    "home_goals_against_last5",
-    "home_points_last5",
-    "away_goals_for_last5",
-    "away_goals_against_last5",
-    "away_points_last5"
+    "home_goals_for_last_5",
+    "home_goals_against_last_5",
+    "home_points_last_5",
+    "away_goals_for_last_5",
+    "away_goals_against_last_5",
+    "away_points_last_5"
 ]
 categorical_features = ["Home", "Away"]
 
@@ -192,3 +200,29 @@ print("\nClassification report:", classification_report(y_test, test_predictions
                                                         labels=["Away Win", "Draw", "Home Win"], 
                                                         zero_division=0))
 
+
+# comparing to baseline
+baseline = DummyClassifier(strategy="most_frequent")
+baseline.fit(X_train_full, y_train_full)
+baseline_predictions = baseline.predict(X_test)
+
+print("\n========== BASELINE COMPARISON ==========")
+print("Baseline accuracy:", round(accuracy_score(y_test, baseline_predictions), 5))
+print("Baseline macro F1:", round(f1_score(y_test, baseline_predictions, average="macro"), 5))
+
+
+classes = ["Away Win", "Draw", "Home Win"]
+cm = confusion_matrix(y_test, test_predictions, labels=classes)
+disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=classes)
+
+disp.plot(cmap="Blues", values_format="d")
+plt.title("Logistic Regression - Test Season (2025-26)")
+plt.tight_layout()
+plt.savefig("confusion_matrix.png", dpi=300)
+plt.close()
+
+print("\nConfusion matrix saved (.png)")
+
+import joblib
+joblib.dump(best_model, "best_model.pkl")
+print("Best model saved (.pkl)")
