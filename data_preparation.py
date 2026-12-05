@@ -100,16 +100,15 @@ print("\nResult mismatches:", result_mismatches.sum())
 if result_mismatches.sum() > 0:
     print(df_final[result_mismatches])
 
-"""
+
 from pathlib import Path
 
 output_dir = Path("data/processed")
 output_dir.mkdir(parents=True, exist_ok=True)
-
+output_path = output_dir / "premier-league-matches.csv"
 df_final.to_csv(
-    output_dir / "premier-league-matches.csv",
+    output_path,
     index=False
 )
-
-print("\nMaster dataset saved successfully!")
-"""
+print(f"\nMaster dataset saved successfully!: {output_path}")
+print(f"Total matches: {len(df_final)}")

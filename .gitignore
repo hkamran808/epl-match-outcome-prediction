@@ -1,5 +1,4 @@
-@"
-# Python cache
+﻿# Python cache
 __pycache__/
 *.py[cod]
 
@@ -16,4 +15,3 @@ venv/
 # OS files
 .DS_Store
 desktop.ini
-"@ | Set-Content .gitignore
