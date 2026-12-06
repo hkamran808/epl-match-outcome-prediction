@@ -1,6 +1,6 @@
 # Premier League Match Outcome Prediction
 
-An end-to-end machine learning project that predicts English Premier League match outcomes: Home Win, Draw, or Away Win.
+A machine learning project that predicts English Premier League match outcomes: Home Win, Draw, or Away Win.
 
 The project uses historical Premier League match results and recent team performance to investigate multiclass classification, feature engineering, chronological validation, and model evaluation.
 
